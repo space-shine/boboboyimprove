@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>boboboy 提分工作台</title>
+<link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+<header>
+  <div class="brand">boboboy 提分工作台<small id="brandUser">未登录 · 数据仅存本机</small></div>
+  <nav class="tabs" id="tabs">
+    <button data-v="exam" class="on">成绩曲线</button>
+    <button data-v="wrong">错题本</button>
+    <button data-v="learn">学习</button>
+    <button data-v="diag">对比诊断</button>
+    <button data-v="paper">组卷重做</button>
+  </nav>
+  <div class="tools">
+    <button id="btnAvatar" class="avatarbtn" title="展开菜单"><span id="avatarChar">b</span></button>
+    <div id="userMenu" class="usermenu" hidden>
+      <div class="uhead" id="userHead">游客 · 数据仅存本机</div>
+      <button id="btnTheme" class="mi">深浅主题</button>
+      <button id="btnProfile" class="mi">设置 · 名字 / 手机 / 分科</button>
+      <button id="btnExport" class="mi">导出 JSON</button>
+      <button id="btnRestore" class="mi">导入 JSON<small class="misub">覆盖当前存档</small></button>
+      <button id="btnAuth" class="mi" title="登录 / 注册云端账号">登录 / 注册</button>
+      <button id="btnSync" class="mi" hidden>推送到云端</button>
+      <button id="btnPull" class="mi" hidden>从云端拉取</button>
+      <button id="btnLogout" class="mi" hidden>退出登录</button>
+    </div>
+    <input type="file" id="fileRestore" accept=".json" hidden>
+  </div>
+</header>
+<main>
+  <!-- ===== v-exam 成绩曲线 ===== -->
+  <section id="v-exam">
+    <div class="hero" id="examHero"></div>
+    <div class="examgrid">
+      <div>
+        <h2>总分曲线 <small>绿实线=实际 · 虚线=趋势外推 · 黄竖线=高考日</small> <button class="btn ghost sm" data-act="zoomTotal" title="放大查看">放大</button></h2>
+        <div id="examChart"></div>
+        <div id="examTrend" class="mini" style="margin-top:8px"></div>
+      </div>
+      <div>
+        <h2>单科走势 <small>虚线 = 该科目标分</small></h2>
+        <div class="sparkrow" id="sparkRow"></div>
+        <h2 id="rankHead" hidden style="margin-top:14px">校排名走势 <small>排名越小越靠上 · 纵轴自动缩放</small></h2>
+        <div id="rankChart" hidden style="margin-top:8px"></div>
+      </div>
+    </div>
+    <h2>模考记录 <button class="btn sm" data-act="addExam" style="margin-left:auto">＋ 记一次模考</button> <button class="btn ghost sm" data-act="aiExam" title="粘贴 AI 识别成绩单后输出的 JSON">AI 导入模考</button></h2>
+    <div class="card" id="examTable"></div>
+  </section>
+
+  <!-- ===== v-wrong 错题本 ===== -->
+  <section id="v-wrong" hidden>
+    <div class="hero" id="wrongHero"></div>
+    <div id="wrongSections"></div>
+    <h2>全部错题 <button class="btn ghost sm" data-act="printFiltered" style="margin-left:auto" title="打印的就是下面这张筛选列表里的题">打印筛选结果</button></h2>
+    <div class="filters">
+      <select id="fSub"><option value="">全部学科</option></select>
+      <select id="fCause"><option value="">全部错因</option></select>
+      <select id="fStatus"><option value="">全部状态</option><option value="due">⚠ 今日到期</option><option value="0">未掌握</option><option value="1">重做通过</option><option value="2">已巩固</option></select>
+      <input id="fQ" placeholder="搜题目 / 知识点…">
+    </div>
+    <div id="wrongList"></div>
+  </section>
+
+  <!-- ===== v-learn 学习（考点体系 + 掌握度，数据在 data/learn/） ===== -->
+  <section id="v-learn" hidden>
+    <div class="hero" id="learnHero"></div>
+    <div class="filters" id="learnSubs"></div>
+    <div id="learnBody"></div>
+  </section>
+
+  <!-- ===== v-diag 对比诊断 ===== -->
+  <section id="v-diag" hidden>
+    <div class="hero" id="diagHero"></div>
+    <h2>各科差距 <small>最新一次模考 vs 目标拆分</small> <button class="btn ghost sm" data-act="goal" style="margin-left:auto">改目标拆分</button> <button class="btn ghost sm" data-act="copyDiag">复制 AI 诊断简报（连提示词一起）</button></h2>
+    <div class="card" id="diagTable"></div>
+    <h2>错因分布 <small>错题本里各错因的次数</small></h2>
+    <div class="card" id="diagCause"></div>
+    <h2>最该先攻的知识点 <small>等级最低 × 关联错题最多</small></h2>
+    <div class="card" id="diagWeak"></div>
+    <h2>思维模式 × 学科 <small>各科差距背后的思维短板</small></h2>
+    <div class="card" id="diagPat"></div>
+    <h2>本周周报 <small>自动汇总最近 7 天</small> <button class="btn ghost sm" data-act="copyWeekly" style="margin-left:auto">复制周报（发给 AI 分析）</button></h2>
+    <div class="card" id="diagWeekly"></div>
+  </section>
+
+  <!-- ===== v-paper 组卷重做（筛选 → 勾选 → 生成） ===== -->
+  <section id="v-paper" hidden>
+    <div class="hero" id="paperHero"></div>
+    <h2>筛选错题 → 勾选 → 生成试卷 <small>筛选口径和错题本一样；选学科后考点下拉会展开</small></h2>
+    <div class="filters">
+      <select id="pkSub"><option value="">全部学科</option></select>
+      <select id="pkTopic"><option value="">全部考点</option></select>
+      <select id="pkStatus"><option value="">全部状态</option><option value="due">⚠ 今日到期</option><option value="0">未掌握</option><option value="1">重做通过</option><option value="2">已巩固</option></select>
+      <input id="pkQ" placeholder="搜题目 / 知识点…">
+      <button class="btn sm" data-act="paperFromSel" id="selGoBtn">用所选 0 道生成试卷</button>
+      <button class="btn ghost sm" data-act="selClear" id="pickClear" hidden>清空选择</button>
+    </div>
+    <div class="card" id="pickList" style="padding:6px;max-height:430px;overflow:auto"></div>
+    <div id="paperList"></div>
+  </section>
+</main>
+
+<div id="drawer">
+  <div class="mask" data-act="closeDrawer"></div>
+  <div class="panel">
+    <div class="phead"><span id="dTitle">编辑</span><button data-act="closeDrawer">✕</button></div>
+    <div class="pbody" id="dBody"></div>
+    <div class="pfoot"><button class="btn" id="dSave">保存</button><button class="btn ghost" data-act="closeDrawer">取消</button></div>
+  </div>
+</div>
+<div id="wview"></div>
+<div id="authView"></div>
+<div id="setupView"></div>
+<div id="chartView"></div>
+<div id="kpView"></div>
+<div id="lightbox"></div>
+<div id="toast"></div>
+<div id="printArea"></div>
+<script src="js/core.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/views.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/learn.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
