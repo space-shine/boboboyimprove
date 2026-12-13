@@ -14,6 +14,28 @@ if(_htype==='recovery'){
   _recoveryTok=_hf.get('access_token');
   if(!_recoveryTok){toast('链接无效或已过期，重新发一封重置邮件',1);}
   else resetPwView();
+}else if(_htype==='signup'){
+  /* 注册确认链接：fragment 里有 access_token，直接建立会话实现「点了就登录」 */
+  history.replaceState(null,'',location.pathname);
+  const at=_hf.get('access_token'),rt=_hf.get('refresh_token'),ex=+(_hf.get('expires_in')||3600);
+  if(!at){toast('链接无效或已过期，请重新注册或直接登录',1);}
+  else{
+    (async()=>{
+      let user=null;
+      try{
+        const r=await fetch(SB.root+'/auth/v1/user',{headers:{'apikey':SB.key,'Authorization':'Bearer '+at}});
+        if(r.ok)user=(await r.json())||null;
+      }catch(e){}
+      if(user){Sess={token:at,refresh:rt,exp:Math.floor(Date.now()/1000)+ex,user};sessSave();}
+      $('#authView').innerHTML='<div class="avtop"><button class="btn ghost sm" onclick="closeAuthView()">← 返回工作台</button></div>'
+        +'<div class="authcard"><h1>邮箱确认成功 ✓</h1><div class="asub">账号已生效'+(user?'，并已自动登录':'，用注册的邮箱和密码登录即可')+'。</div>'
+        +'<div class="mini">登录后：推送=把本机数据传上云端；拉取=把云端数据下到本机。换设备按「登录 → 拉取 → 用 → 推送」走。</div>'
+        +'<div class="wvops"><button class="btn" onclick="closeRegOk()">'+(user?'进入工作台':'去登录')+'</button><button class="btn ghost sm" onclick="closeRegOk()">先返回工作台</button></div>'
+        +'<div class="mini" id="auMsg"></div></div>';
+      $('#authView').classList.add('on');
+      document.body.style.overflow='hidden';
+    })();
+  }
 }else if(_htype==='email_change'){
   history.replaceState(null,'',location.pathname);
   $('#authView').innerHTML='<div class="avtop"><button class="btn ghost sm" onclick="closeAuthView()">← 返回工作台</button></div>'
