@@ -1,6 +1,6 @@
 /* boboboy 提分工作台 · sync.js —— Supabase 云同步 + 账号 */
 /* ===== 21 SUPABASE 云同步 ===== */
-const SB={root:'https://fhgffgomkpvuurfgkuje.supabase.co',key:'sb_publishable_TZgasoqcAuxQuIQaOBt-xA_uckOk3B7'};
+const SB={root:'https://iazxmisuejweeoinquub.supabase.co',key:'sb_publishable_jfn_zzKpEg8lEkeT26jc7w_CiNW8dZy'};
 let Sess=null;
 try{Sess=JSON.parse(localStorage.getItem(LS+'.sess')||'null')}catch(e){}
 const syncStamp=()=>{try{return JSON.parse(localStorage.getItem(LS+'.sync')||'{}')}catch(e){return{}}};
