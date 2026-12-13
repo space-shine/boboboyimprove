@@ -267,6 +267,51 @@ function buildSuggestPrompt(list){
   L.push('','【要求】合并时保持知识库 JSON 结构和考点 name 一字不差；易错点写进 pitfalls，公式定义写进 defs，推论写进 infer，常考方向写进 exam；新考点合理估 importance 和 lv。');
   return L.join('\n');
 }
+/* AI 把零散条目整理成建议增补 JSON 的提示词（学习页「AI 导入」用） */
+function buildSuggestImportPrompt(){
+  return ['【知识条目整理助手】我会给你几段零散的知识内容（定义 / 公式 / 推论 / 易错点 / 常考点，可能来自笔记、截图转文字或聊天记录），请把它们整理成「提分工作台」的建议增补导入 JSON，最后只输出一个 JSON 代码块，不要附加解释文字。',
+    '',
+    '【工作流程】1. 逐条归类：判断科目；判断是「往已有考点补内容」还是「值得新建一个考点」；拿不准模块 / 考点归属就先问我，不许编。2. 内容用小标题分行组织（【定义】【公式】【推论】【易错点】【常考点】等），宁全勿简。3. 全部确认后输出 JSON。',
+    '',
+    '【输出格式】一个 JSON 对象：',
+    '{"type":"suggests","items":[{"type":"addentry 或 newkp","sub":"科目（语文/数学/英语/物理/化学/生物）","mod":"所属模块名","name":"考点名","content":"整理后的内容"}]}',
+    '- type=addentry：往已有考点补内容，name 必须用我告诉你的已有考点名，一字不差；',
+    '- type=newkp：新建考点，name 是新考点名，mod 填它该归入的模块名。',
+    '',
+    '【注意】只整理我发来的内容，不要自己扩写知识点正文；宁可多问一句，不要猜。'].join('\n');
+}
+/* AI 导入增补：粘贴 AI 输出的 JSON → 批量进建议列表（自动去重） */
+function drawerSuggestImport(){
+  openDrawer('AI 导入增补建议',
+    '<div class="mini" style="margin-bottom:8px">三步：① 点下面按钮复制提示词 → ② 连同你的知识条目一起发给任意 AI，让它输出 JSON → ③ 把 JSON 粘到下面框里保存。和已有建议重复的条目会自动跳过。</div>'
+    +'<div class="wvops" style="margin:8px 0"><button class="btn sm" data-act="suggestCopyImportPrompt">复制 AI 增补导入提示词</button></div>'
+    +'<div class="fld"><label>粘贴 AI 输出的 JSON</label><textarea id="sugImp" style="min-height:180px" placeholder="粘贴这里，形如 {type:‘suggests’, items:[…]} 的对象，或直接一个数组"></textarea></div>',
+    ()=>{
+      let raw=fv('sugImp').trim();
+      if(!raw)return toast('先把 AI 输出的 JSON 粘进来',1),false;
+      raw=raw.replace(/^```(json)?\s*/m,'').replace(/```\s*$/m,'').trim();
+      let d;
+      try{d=JSON.parse(raw)}catch(e){
+        const m=raw.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+        if(!m)return toast('不是合法 JSON，检查一下 AI 的输出',1),false;
+        try{d=JSON.parse(m[0])}catch(e2){return toast('不是合法 JSON，检查一下 AI 的输出',1),false}
+      }
+      const items=Array.isArray(d)?d:(d.items||d.suggests);
+      if(!Array.isArray(items)||!items.length)return toast('JSON 里没找到 items 数组',1),false;
+      let ok=0,skip=0;
+      items.forEach(it=>{
+        if(!it||!it.name||!it.content)return skip++;
+        const type=it.type==='addentry'?'addentry':'newkp';
+        const sub=LEARN_SUBS.includes(it.sub)?it.sub:(learnSub||'数学');
+        const name=String(it.name),content=String(it.content),mod=String(it.mod||'');
+        if(DB.suggests.some(s=>s.sub===sub&&s.type===type&&s.name===name&&s.content===content))return skip++;
+        DB.suggests.push({id:uid(),date:today(),type:type,sub:sub,mod:mod,name:name,content:content});ok++;
+      });
+      save();renderLearn();
+      toast('导入 '+ok+' 条'+(skip?'，跳过重复/无效 '+skip+' 条':''));
+      return ok>0;
+    });
+}
 /* ===== 21c 考点详情页：立即补一条个人知识条目（存本机，随账号云同步） ===== */
 function drawerKpEntry(key){
   const cur=(DB.kp[key]&&DB.kp[key].addDefs)||'';
@@ -320,6 +365,8 @@ document.body.addEventListener('click',e=>{
     'suggestCopy':()=>{const s=DB.suggests.find(x=>x.id===id);if(!s)return;copyText(buildSuggestPrompt([s])).then(()=>toast('增补提示词已复制，去聊天里贴给我'));},
     'suggestCopyAll':()=>{if(!DB.suggests.length)return toast('还没有攒下的增补建议',1);copyText(buildSuggestPrompt(DB.suggests)).then(()=>toast(DB.suggests.length+' 条建议的提示词已复制，去聊天里贴给我'));},
     'kpAddEntry':()=>drawerKpEntry(id),
+    'suggestImport':()=>drawerSuggestImport(),
+    'suggestCopyImportPrompt':()=>{copyText(buildSuggestImportPrompt()).then(()=>toast('增补导入提示词已复制，去聊天里连同知识条目一起发'));},
   };
   if(acts[act])acts[act]();
 });

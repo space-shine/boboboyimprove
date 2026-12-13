@@ -68,8 +68,8 @@ function renderLearn() {
   const sugs = (DB.suggests || []).filter(s => s.sub === learnSub);
   const sugCard = '<div class="wcard" style="padding:12px 14px">'
     + '<div style="display:flex;align-items:center;gap:10px">'
-    + '<div style="flex:1;min-width:0"><b>想补知识点 / 知识条目？</b><div class="mini">写一条攒着，随时复制提示词发我，合并进知识库后永久生效</div></div>'
-    + '<button class="btn sm" data-act="suggestOpen">＋ 建议增补</button></div>'
+    + '<div style="flex:1;min-width:0"><b>想补知识点 / 知识条目？</b><div class="mini">写一条攒着或让 AI 批量整理，复制提示词发我，合并进知识库后永久生效</div></div>'
+    + '<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="suggestOpen">＋ 手动增补</button><button class="btn ghost sm" data-act="suggestImport">⬇ AI 导入</button></span></div>'
     + (sugs.length
       ? sugs.map(s => '<div class="kprow" style="align-items:flex-start"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>' + esc(s.type === 'newkp' ? '［新考点］' + s.name : s.name) + '</b>'
         + '<div class="mini" style="white-space:pre-wrap">' + esc(s.content.length > 120 ? s.content.slice(0, 120) + '…' : s.content) + '</div></div>'
