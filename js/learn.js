@@ -20,23 +20,27 @@ async function loadLearn() {
 function kpMastery(sub, kp) {
   const key = sub + '·' + kp.id;
   const ms = (DB.kp && DB.kp[key]) || {};
-  const base = ms.base != null ? ms.base : (kp.lv != null ? kp.lv * 20 : 60);
+  const hasEval = ms.base != null; /* 有 AI / 人工掌握度调整才算有评估 */
+  const base = hasEval ? ms.base : (kp.lv != null ? kp.lv * 20 : 60);
   const ws = DB.wrongs.filter(w => w.subject === sub && w.topic === kp.name);
   const un = ws.filter(w => w.status === 0).length;
   const doing = ws.filter(w => w.status === 1).length;
   const done = ws.filter(w => w.status === 2).length;
-  return { m: Math.max(0, Math.min(100, base - un * 10 + done * 5)), ws, un, doing, done, n: ws.length };
+  /* 没有评估也没有关联错题 → 未了解，不给任何初步百分比 */
+  const unknown = !hasEval && ws.length === 0;
+  return { m: Math.max(0, Math.min(100, base - un * 10 + done * 5)), ws, un, doing, done, n: ws.length, unknown, hasEval };
 }
 
 function modMastery(sub, mod) {
   const pts = mod.points || [];
-  if (!pts.length) return { m: 0, un: 0 };
-  let sum = 0, un = 0;
-  pts.forEach(kp => { const r = kpMastery(sub, kp); sum += r.m; un += r.un; });
-  return { m: Math.round(sum / pts.length), un };
+  if (!pts.length) return { m: 0, un: 0, unknown: true };
+  let sum = 0, un = 0, allUnknown = true;
+  pts.forEach(kp => { const r = kpMastery(sub, kp); sum += r.m; un += r.un; if (!r.unknown) allUnknown = false; });
+  return { m: Math.round(sum / pts.length), un, unknown: allUnknown };
 }
 
-function masteryBar(m) {
+function masteryBar(m, unknown) {
+  if (unknown) return '<span class="mbar"><span class="mt"><i class="h" style="width:0%"></i></span><b>未了解</b></span>';
   return '<span class="mbar"><span class="mt"><i class="' + (m < 60 ? 'h' : 'f') + '" style="width:' + m + '%"></i></span><b>' + m + '%</b></span>';
 }
 
@@ -69,14 +73,14 @@ function renderLearn() {
         : '<span class="chip">了解</span>';
       return '<div class="kprow" data-kpopen="' + learnSub + '|' + kp.id + '" title="点开看详尽知识点和关联错题">'
         + imp + ' <b>' + esc(kp.name) + '</b>'
-        + '<span class="kpright">' + masteryBar(km.m)
+        + '<span class="kpright">' + masteryBar(km.m, km.unknown)
         + (km.n ? '<span class="chip ' + (km.un ? 'bad' : km.doing ? 'warn' : 'acc') + '">' + km.n + ' 道错题</span>' : '')
         + '<span class="kpgo">›</span></span>'
         + '</div>';
     }).join('');
     return '<div class="wcard"><div class="head"><b>' + esc(mod.name) + '</b>'
       + (mod.weight ? '<span class="chip ' + (mod.weight === '高' ? 'bad' : mod.weight === '中' ? 'warn' : '') + '">考频 ' + esc(mod.weight) + '</span>' : '')
-      + '<span style="margin-left:auto">' + masteryBar(r.m) + '</span>'
+      + '<span style="margin-left:auto">' + masteryBar(r.m, r.unknown) + '</span>'
       + (r.un ? '<span class="chip bad">' + r.un + ' 个考点有未掌握错题</span>' : '')
       + '</div>' + pts + '</div>';
   }).join('') : '<div class="empty">这个科目的知识库文件存在但没有内容。</div>';
@@ -112,11 +116,13 @@ function openKp(sub, kpId) {
   $('#kpView').innerHTML = '<div class="wvwrap">'
     + '<div class="wvtop"><button class="btn ghost sm" onclick="closeKp()">← 返回 ' + esc(sub) + '</button>'
     + '<span class="wvtitle">' + imp + ' ' + esc(kp.name) + '</span>'
-    + '<span style="margin-left:auto">' + masteryBar(km.m) + '</span></div>'
+    + '<span style="margin-left:auto">' + masteryBar(km.m, km.unknown) + '</span></div>'
     + '<div class="kv">'
     + '<b>所属模块</b><span>' + esc(mod.name) + '</span>'
     + '<b>考频</b><span>' + esc(mod.weight || '—') + '</span>'
-    + '<b>掌握度</b><span>' + km.m + '%（基础 ' + (kp.lv != null ? kp.lv * 20 : 60) + '，未掌握错题 −' + (km.un * 10) + '，已巩固 +' + (km.done * 5) + '）</span>'
+    + (km.unknown
+      ? '<b>掌握度</b><span>未了解（还没有错题挂靠、也没有 AI / 人工评估，暂不打分）</span>'
+      : '<b>掌握度</b><span>' + km.m + '%（' + (km.hasEval ? '含评估调整' : '基础 ' + (kp.lv != null ? kp.lv * 20 : 60)) + '，未掌握错题 −' + (km.un * 10) + '，已巩固 +' + (km.done * 5) + '）</span>')
     + '<b>关联错题</b><span>' + km.n + ' 道（未掌握 ' + km.un + ' · 重做中 ' + km.doing + ' · 已巩固 ' + km.done + '）</span>'
     + '</div>'
     + (kp.defs ? '<div class="blk"><b>定义 / 概念 / 公式</b>' + esc(kp.defs) + '</div>' : '')
