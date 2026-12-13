@@ -186,7 +186,7 @@ async function sbPull(){
     const row=rows[0];
     if(!confirm('用云端数据覆盖本机？（云端更新时间：'+row.updated_at+'；本机未推送的改动会被覆盖）'))return;
     const d=row.data;
-    DB={ver:d.ver||3,goal:d.goal||SEED.goal,exams:d.exams||[],wrongs:d.wrongs||[],topics:d.topics||[],patterns:Array.isArray(d.patterns)&&d.patterns.length?d.patterns:PATTERNS.map(p=>({id:uid(),name:p,note:''})),profile:d.profile||{name:'',phone:''}};
+    DB={ver:d.ver||3,goal:d.goal||SEED.goal,exams:d.exams||[],wrongs:d.wrongs||[],topics:d.topics||[],patterns:Array.isArray(d.patterns)&&d.patterns.length?d.patterns:PATTERNS.map(p=>({id:uid(),name:p,note:''})),profile:d.profile||{name:'',phone:''},kp:d.kp||{},suggests:d.suggests||[]};
     DB.exams.forEach(e=>e.total=examTotal(e));
     rebuildSubs();
     save();renderAll();

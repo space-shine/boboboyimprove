@@ -216,6 +216,73 @@ function drawerGoal(){
     });
 }
 
+/* ===== 21b 建议增补（学习页 → 攒条目 → 复制提示词发 AI 合并进知识库） ===== */
+function skFillMods(){
+  const sub=fv('skSub'),sel=$('#skMod');
+  if(!sel)return;
+  const mods=(LEARN[sub]&&LEARN[sub].modules)||[];
+  sel.innerHTML=mods.length?mods.map(m=>'<option>'+esc(m.name)+'</option>').join(''):'<option value="">（该科知识库未加载）</option>';
+  skFillKps();
+}
+function skFillKps(){
+  const sub=fv('skSub'),modName=fv('skMod'),sel=$('#skKp');
+  if(!sel)return;
+  const mod=((LEARN[sub]&&LEARN[sub].modules)||[]).find(m=>m.name===modName);
+  sel.innerHTML=mod&&mod.points.length?mod.points.map(p=>'<option>'+esc(p.name)+'</option>').join(''):'<option value="">（该模块暂无考点）</option>';
+}
+function skSyncType(){
+  const t=fv('skType'),kpSel=$('#skKpWrap'),nameWrap=$('#skNameWrap');
+  if(kpSel)kpSel.style.display=t==='addentry'?'':'none';
+  if(nameWrap)nameWrap.style.display=t==='newkp'?'':'none';
+}
+function drawerSuggest(){
+  openDrawer('建议增补知识点',
+    '<div class="frow">'
+    +'<div class="fld"><label>类型</label><select id="skType" onchange="skSyncType()">'
+    +'<option value="addentry">给已有考点补条目</option>'
+    +'<option value="newkp">新增一个考点</option></select></div>'
+    +'<div class="fld"><label>科目</label><select id="skSub" onchange="skFillMods()">'+selOpt(LEARN_SUBS,learnSub||'数学')+'</select></div></div>'
+    +'<div class="fld"><label>模块（考点挂在哪个模块下）</label><select id="skMod" onchange="skFillKps()"></select></div>'
+    +'<div class="fld" id="skKpWrap"><label>已有考点（补条目时选这个）</label><select id="skKp"></select></div>'
+    +'<div class="fld" id="skNameWrap" style="display:none"><label>新考点名称</label><input id="skName" placeholder="如：圆锥曲线第二定义"></div>'
+    +'<div class="fld"><label>内容（定义/公式/推论/易错点/常考点都行，可以用小标题分行）</label>'
+    +'<textarea id="skContent" style="min-height:150px" placeholder="例：&#10;【易错点】忽略判别式>0 的前提&#10;【二级结论】韦达定理配直线过定点…"></textarea></div>'
+    +'<div class="mini">保存后攒在学习页顶部，随时点「复制增补提示词」发给我，我合并进知识库文件后再推送就永久生效。</div>',
+    ()=>{
+      const type=fv('skType'),sub=fv('skSub'),mod=fv('skMod'),kp=fv('skKp'),name=fv('skName'),content=fv('skContent');
+      if(!content)return toast('内容不能为空',1),false;
+      if(type==='newkp'&&!name)return toast('新增考点要填考点名称',1),false;
+      if(type==='addentry'&&(!kp||kp==='（该模块暂无考点）'||kp==='（该科知识库未加载）'))return toast('补条目要选一个已有考点',1),false;
+      DB.suggests.push({id:uid(),date:today(),type:type,sub:sub,mod:mod,name:type==='newkp'?name:kp,content:content});
+      save();renderLearn();toast('已加入增补建议，攒够了一起发我');return true;
+    });
+  skFillMods();skSyncType();
+}
+function buildSuggestPrompt(list){
+  const L=['【知识库增补申请】请把下面的条目合并进「提分工作台」的知识库（data/learn/<科目>.json），输出修改后的完整 JSON 文件或给出需要粘贴的具体片段。','','【条目】共 '+list.length+' 条：'];
+  list.forEach((s,i)=>{
+    L.push('',(i+1)+'. ['+s.sub+' · '+s.mod+'] '+(s.type==='newkp'?('新增考点「'+s.name+'」'):(s.name+' 补条目')));
+    L.push(s.content);
+  });
+  L.push('','【要求】合并时保持知识库 JSON 结构和考点 name 一字不差；易错点写进 pitfalls，公式定义写进 defs，推论写进 infer，常考方向写进 exam；新考点合理估 importance 和 lv。');
+  return L.join('\n');
+}
+/* ===== 21c 考点详情页：立即补一条个人知识条目（存本机，随账号云同步） ===== */
+function drawerKpEntry(key){
+  const cur=(DB.kp[key]&&DB.kp[key].addDefs)||'';
+  openDrawer('补一条知识条目',
+    '<div class="mini" style="margin-bottom:8px">这条会立即显示在该考点详情页「我的增补」里，只存在你的账号数据里（可随云端同步），不改知识库文件。</div>'
+    +'<div class="fld"><label>内容（定义/结论/易错提醒都行）</label><textarea id="keAdd" style="min-height:150px" placeholder="例：见到斜率为 ±1 的直线要讨论截距是否为 0">'+esc(cur)+'</textarea></div>',
+    ()=>{
+      const t=fv('keAdd');
+      DB.kp[key]=DB.kp[key]||{};
+      if(t)DB.kp[key].addDefs=t;else delete DB.kp[key].addDefs;
+      save();
+      if(typeof curKpSub!=='undefined'&&curKpSub&&curKpId)openKp(curKpSub,curKpId); /* 重开详情页刷新显示 */
+      toast(t?'已保存到「我的增补」':'已清空该条增补');return true;
+    });
+}
+
 /* ===== 21 BINDINGS ===== */
 document.body.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');
@@ -248,6 +315,11 @@ document.body.addEventListener('click',e=>{
     'copyWeekly':()=>{copyText(buildWeeklyText()).then(()=>toast('周报已复制，去聊天里贴给我'));},
     'clearPaper':()=>{PAPER=[];renderPaper();},
     'printPaper':()=>{if(!PAPER.length)return toast('先生成试卷',1);doPrint(PAPER,'组卷重做 · '+paperMeta().title,'答案折叠在网页里，按表头考点集中重做',paperHeadHtml());},
+    'suggestOpen':()=>drawerSuggest(),
+    'suggestDel':()=>{if(confirm('删除这条增补建议？')){DB.suggests=DB.suggests.filter(x=>x.id!==id);save();renderLearn();toast('已删除');}},
+    'suggestCopy':()=>{const s=DB.suggests.find(x=>x.id===id);if(!s)return;copyText(buildSuggestPrompt([s])).then(()=>toast('增补提示词已复制，去聊天里贴给我'));},
+    'suggestCopyAll':()=>{if(!DB.suggests.length)return toast('还没有攒下的增补建议',1);copyText(buildSuggestPrompt(DB.suggests)).then(()=>toast(DB.suggests.length+' 条建议的提示词已复制，去聊天里贴给我'));},
+    'kpAddEntry':()=>drawerKpEntry(id),
   };
   if(acts[act])acts[act]();
 });
@@ -277,7 +349,7 @@ $('#fileRestore').addEventListener('change',ev=>{
   r.onload=()=>{try{const d=JSON.parse(r.result);
     if(!d||!Array.isArray(d.exams))throw new Error('不是本页导出的 JSON 文件');
     if(!confirm('导入将覆盖当前全部存档，继续？'))return;
-    DB={ver:d.ver||3,goal:d.goal||SEED.goal,exams:d.exams,wrongs:d.wrongs||[],topics:d.topics||[],patterns:Array.isArray(d.patterns)?d.patterns:PATTERNS.map(p=>({id:uid(),name:p,note:''})),profile:d.profile||{name:'',phone:''}};
+    DB={ver:d.ver||3,goal:d.goal||SEED.goal,exams:d.exams,wrongs:d.wrongs||[],topics:d.topics||[],patterns:Array.isArray(d.patterns)?d.patterns:PATTERNS.map(p=>({id:uid(),name:p,note:''})),profile:d.profile||{name:'',phone:''},kp:d.kp||{},suggests:d.suggests||[]};
     DB.exams.forEach(e=>e.total=examTotal(e));
     save();renderAll();toast('导入成功，已覆盖当前存档');
   }catch(err){toast('导入失败：'+err.message,1);}};

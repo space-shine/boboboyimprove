@@ -58,6 +58,7 @@ function load(){
   if(!Array.isArray(DB.patterns)||!DB.patterns.length)DB.patterns=PATTERNS.map(p=>({id:uid(),name:p,note:''}));
   DB.profile=Object.assign({name:'',phone:''},DB.profile||{});
   if(!DB.kp)DB.kp={}; // 学习模块考点掌握度覆写，键=科目·考点id，值={base:0-100}
+  if(!DB.suggests)DB.suggests=[]; // 学习页「建议增补」队列：攒着让 AI 合并进知识库
   rebuildSubs();
 }
 function save(){try{localStorage.setItem(LS,JSON.stringify(DB));}catch(e){toast('本地存储满了（图片太多），云端推送不受影响',1);}}
@@ -104,7 +105,7 @@ function applyKpDelta(sub,topic,delta){
   DB.kp[key]=Object.assign({},DB.kp[key],{base:Math.max(0,Math.min(100,Math.round(cur+delta)))});
 }
 function exportJSON(){
-  const blob=new Blob([JSON.stringify({ver:DB.ver,goal:DB.goal,exams:DB.exams,wrongs:DB.wrongs,topics:DB.topics,patterns:DB.patterns,profile:DB.profile},null,2)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({ver:DB.ver,goal:DB.goal,exams:DB.exams,wrongs:DB.wrongs,topics:DB.topics,patterns:DB.patterns,profile:DB.profile,kp:DB.kp,suggests:DB.suggests},null,2)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='boboboy-提分数据备份-'+today()+'.json';a.click();URL.revokeObjectURL(a.href);
 }
 

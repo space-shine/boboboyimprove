@@ -5,6 +5,7 @@
    考点详情页：点考点名 → 全屏新页面，展示详尽知识点 + 该考点关联的所有错题 */
 let LEARN = {};    // {科目: 知识库 json 对象}
 let learnSub = ''; // 当前查看的科目
+let curKpSub = '', curKpId = ''; // 当前打开的考点详情页（供「补一条」抽屉保存后刷新）
 const LEARN_SUBS = ['语文', '数学', '英语', '物理', '化学', '生物'];
 
 async function loadLearn() {
@@ -64,7 +65,19 @@ function renderLearn() {
     return;
   }
   const mods = d.modules || [];
-  body.innerHTML = mods.length ? mods.map(mod => {
+  const sugs = (DB.suggests || []).filter(s => s.sub === learnSub);
+  const sugCard = '<div class="wcard" style="padding:12px 14px">'
+    + '<div style="display:flex;align-items:center;gap:10px">'
+    + '<div style="flex:1;min-width:0"><b>想补知识点 / 知识条目？</b><div class="mini">写一条攒着，随时复制提示词发我，合并进知识库后永久生效</div></div>'
+    + '<button class="btn sm" data-act="suggestOpen">＋ 建议增补</button></div>'
+    + (sugs.length
+      ? sugs.map(s => '<div class="kprow" style="align-items:flex-start"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><b>' + esc(s.type === 'newkp' ? '［新考点］' + s.name : s.name) + '</b>'
+        + '<div class="mini" style="white-space:pre-wrap">' + esc(s.content.length > 120 ? s.content.slice(0, 120) + '…' : s.content) + '</div></div>'
+        + '<span class="kpright"><button class="btn ghost sm" data-act="suggestCopy" data-id="' + s.id + '">复制</button><button class="btn bad sm" data-act="suggestDel" data-id="' + s.id + '">删</button></span></div>').join('')
+        + '<div class="mini" style="margin-top:8px"><button class="btn sm" data-act="suggestCopyAll">复制全部 ' + sugs.length + ' 条（发给 AI）</button></div>'
+      : '<div class="mini" style="margin-top:8px">还没有攒下的建议。</div>')
+    + '</div>';
+  body.innerHTML = mods.length ? sugCard + mods.map(mod => {
     const r = modMastery(learnSub, mod);
     const pts = (mod.points || []).map(kp => {
       const km = kpMastery(learnSub, kp);
@@ -83,7 +96,7 @@ function renderLearn() {
       + '<span style="margin-left:auto">' + masteryBar(r.m, r.unknown) + '</span>'
       + (r.un ? '<span class="chip bad">' + r.un + ' 个考点有未掌握错题</span>' : '')
       + '</div>' + pts + '</div>';
-  }).join('') : '<div class="empty">这个科目的知识库文件存在但没有内容。</div>';
+  }).join('') : sugCard + '<div class="empty">这个科目的知识库文件存在但没有内容。</div>';
 }
 
 /* ===== 考点详情页（全屏新页面） ===== */
@@ -96,6 +109,7 @@ function openKp(sub, kpId) {
     if (found) { kp = found; mod = m; break; }
   }
   if (!kp) return;
+  curKpSub = sub; curKpId = kpId;
   const km = kpMastery(sub, kp);
   const ws = km.ws.slice().sort((a, b) => a.date < b.date ? 1 : -1);
   const imp = kp.importance === '重要' ? '<span class="chip bad">重要</span>'
@@ -129,6 +143,10 @@ function openKp(sub, kpId) {
     + (kp.infer ? '<div class="blk" style="border-left:3px solid var(--info)"><b>推论 / 二级结论</b>' + esc(kp.infer) + '</div>' : '')
     + (kp.pitfalls ? '<div class="blk" style="border-left:3px solid var(--bad)"><b>易错点</b>' + esc(kp.pitfalls) + '</div>' : '')
     + (kp.exam ? '<div class="blk" style="border-left:3px solid var(--acc)"><b>常考点 / 考项</b>' + esc(kp.exam) + '</div>' : '')
+    + ((DB.kp[sub + '·' + kp.id] && DB.kp[sub + '·' + kp.id].addDefs)
+      ? '<div class="blk" style="border-left:3px solid var(--warn)"><b>我的增补 <small>（点右上按钮随时改）</small></b>' + esc(DB.kp[sub + '·' + kp.id].addDefs) + '</div>'
+      : '')
+    + '<div class="wvops"><button class="btn ghost sm" data-act="kpAddEntry" data-id="' + sub + '·' + kp.id + '">＋ 补一条知识条目</button></div>'
     + '<h2>关联错题 <small>' + km.n + ' 道 · 点开看详情 / 到期可重做</small></h2>'
     + '<div>' + wrongRows + '</div>'
     + '</div>';
